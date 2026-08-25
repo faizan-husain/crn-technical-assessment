@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: products_sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=YourSecurePassword123!
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "YourSecurePassword123!", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    image: products-api
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: products_api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - DatabaseProvider=SqlServer
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=ProductsDb;User Id=sa;Password=YourSecurePassword123!;TrustServerCertificate=True;
+      - JwtSettings__Secret=SuperSecureAndSecretKeyForProductsApiCRUDOperations2026!
+      - JwtSettings__TokenLifetimeMinutes=15
+      - JwtSettings__RefreshTokenLifetimeDays=7
+      - JwtSettings__Issuer=ProductsApi
+      - JwtSettings__Audience=ProductsApiUsers
+    ports:
+      - "8080:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
